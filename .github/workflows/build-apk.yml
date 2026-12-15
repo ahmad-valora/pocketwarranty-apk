@@ -43,14 +43,20 @@ jobs:
               resized.save(f'{folder}/ic_launcher_round.png')
           PY
 
-      - name: Build APK
+      - name: Build & Sign Release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
+          keytool -genkeypair -v -keystore app/release.keystore -alias pocketwarranty -keyalg RSA -keysize 2048 -validity 10000 -storepass PocketWarranty2026 -keypass PocketWarranty2026 -dname "CN=PocketWarranty, OU=App, O=PocketWarranty, L=Lahore, S=Punjab, C=PK"
+          APK_IN="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$APK_IN" ]; then APK_IN="app/build/outputs/apk/release/app-release.apk"; fi
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$APK_IN" app/build/outputs/apk/release/app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks app/release.keystore --ks-pass pass:PocketWarranty2026 --key-pass pass:PocketWarranty2026 --ks-key-alias pocketwarranty --out app/build/outputs/apk/release/PocketWarranty.apk app/build/outputs/apk/release/app-aligned.apk
 
-      - name: Upload APK
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: PocketWarranty-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: PocketWarranty-Release-APK
+          path: android/app/build/outputs/apk/release/PocketWarranty.apk
