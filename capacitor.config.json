@@ -1,0 +1,9 @@
+{
+  "appId": "com.pocketwarranty.app",
+  "appName": "PocketWarranty",
+  "webDir": "www",
+  "server": {
+    "url": "https://pocketwarrantynetlifyapp.netlify.app",
+    "cleartext": false
+  }
+}
