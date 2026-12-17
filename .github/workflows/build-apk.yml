@@ -4,6 +4,9 @@ on:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -54,6 +57,13 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           "$BUILD_TOOLS/zipalign" -v -p 4 "$APK_IN" app/build/outputs/apk/release/app-aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks app/release.keystore --ks-pass pass:PocketWarranty2026 --key-pass pass:PocketWarranty2026 --ks-key-alias pocketwarranty --out app/build/outputs/apk/release/PocketWarranty.apk app/build/outputs/apk/release/app-aligned.apk
+
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: PocketWarranty Latest
+          files: android/app/build/outputs/apk/release/PocketWarranty.apk
 
       - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
