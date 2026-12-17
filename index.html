@@ -474,18 +474,7 @@
 
       <!-- Signed-out view -->
       <div id="auth-signed-out" class="space-y-4">
-        <p id="auth-subtitle" class="text-xs text-gray-300 leading-relaxed">You're using Guest Mode (saved on this device). Sign in to sync your warranties across phones and unlock Gmail receipt backup.</p>
-
-        <button id="btn-google-signin" type="button" class="w-full py-2.5 px-4 rounded-xl bg-white text-gray-900 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2.5 hover:bg-gray-100 transition shadow">
-          <span class="font-bold text-blue-600">G</span>
-          <span>Continue with Google (Gmail)</span>
-        </button>
-
-        <div class="flex items-center gap-3 text-[11px] text-gray-500">
-          <div class="flex-1 h-px bg-white/10"></div>
-          <span>or with email</span>
-          <div class="flex-1 h-px bg-white/10"></div>
-        </div>
+        <p id="auth-subtitle" class="text-xs text-gray-300 leading-relaxed">You're using Guest Mode (saved on this device). Sign in with your email and password to sync your warranties across phones safely.</p>
 
         <form id="form-email-auth" class="space-y-3">
           <div>
@@ -1196,7 +1185,7 @@
             guestAddedCount++;
             try { localStorage.setItem(GUEST_ADDED_KEY, String(guestAddedCount)); } catch (e) {}
             if (guestAddedCount === 2 || guestAddedCount === 3) {
-              setTimeout(() => openAuthModal(`Nice! You've saved ${guestAddedCount} new warranties. Back them up with Google or Email so you never lose them if you change phones.`), 350);
+              setTimeout(() => openAuthModal(`Nice! You've saved ${guestAddedCount} new warranties. Back them up with your email and password so you never lose them if you change phones.`), 350);
             }
           }
         }
@@ -1339,7 +1328,7 @@
           inView.classList.add('hidden');
           outView.classList.remove('hidden');
           document.getElementById('auth-modal-title').textContent = 'Back Up Your Vault';
-          document.getElementById('auth-subtitle').textContent = customSubtitle || "You're using Guest Mode (saved on this device). Sign in to sync your warranties across phones and unlock Gmail receipt backup.";
+          document.getElementById('auth-subtitle').textContent = customSubtitle || "You're using Guest Mode (saved on this device). Sign in with your email and password to sync your warranties across phones safely.";
         }
         document.getElementById('modal-auth').classList.remove('hidden');
         if (window.lucide) lucide.createIcons();
@@ -1450,35 +1439,6 @@
           }
         });
       }
-
-      document.getElementById('btn-google-signin').addEventListener('click', async () => {
-        if (!fbAuth) {
-          showToast('Google login needs internet connection.');
-          return;
-        }
-        try {
-          const provider = new firebase.auth.GoogleAuthProvider();
-          provider.setCustomParameters({ prompt: 'select_account' });
-          const res = await fbAuth.signInWithPopup(provider);
-          applyFirebaseUser(res.user, 'Google (Gmail)');
-          openAuthModal();
-          showToast('Signed in with Google!');
-        } catch (err) {
-          const code = err && err.code ? err.code : '';
-          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-            try {
-              const provider = new firebase.auth.GoogleAuthProvider();
-              await fbAuth.signInWithRedirect(provider);
-            } catch (e2) {
-              showToast('Google sign-in blocked in this preview; open the live URL.');
-            }
-          } else if (code === 'auth/unauthorized-domain') {
-            showToast('Add this domain in Firebase Auth → Settings → Authorized domains.');
-          } else if (code !== 'auth/popup-closed-by-user') {
-            showToast(err.message || 'Google sign-in failed.');
-          }
-        }
-      });
 
       document.getElementById('form-email-auth').addEventListener('submit', async e => {
         e.preventDefault();
