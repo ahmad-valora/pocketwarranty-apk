@@ -14,6 +14,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
@@ -83,6 +84,10 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-open-pro" type="button" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-gold/15 text-gold-light border border-gold/40 hover:bg-gold/25 transition">
+          <i data-lucide="crown" class="w-3.5 h-3.5 text-gold"></i>
+          <span id="pro-badge-text">Upgrade</span>
+        </button>
         <button id="btn-auth-status" type="button" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium bg-white/5 text-gray-200 border border-white/15 hover:border-gold/40 transition">
           <i data-lucide="cloud-off" id="auth-status-icon" class="w-3.5 h-3.5 text-gray-400"></i>
           <span id="auth-status-text">Guest · Local</span>
@@ -518,6 +523,79 @@
     </div>
   </div>
 
+  <!-- PRO SUBSCRIPTION & PADDLE CHECKOUT MODAL -->
+  <div id="modal-pro" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card border border-gold/40 rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg gold-gradient flex items-center justify-center">
+            <i data-lucide="crown" class="w-4 h-4 text-obsidian"></i>
+          </div>
+          <div>
+            <h3 class="font-serif text-lg font-bold gold-text leading-tight">PocketWarranty Pro</h3>
+            <p class="text-[11px] text-gray-400">Unlimited protection · Powered by Paddle</p>
+          </div>
+        </div>
+        <button id="btn-close-pro" type="button" class="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Free / Limit Banner -->
+      <div id="pro-limit-banner" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl px-3.5 py-2.5 text-xs text-amber-200">
+        Free plan limit reached (5/5 items). Upgrade to Pro to save unlimited warranties.
+      </div>
+
+      <!-- Active Pro View -->
+      <div id="pro-active-view" class="hidden space-y-4">
+        <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Pro Unlocked</p>
+            <p id="pro-active-plan" class="text-sm font-bold text-white mt-0.5">Lifetime Pro</p>
+            <p class="text-[11px] text-gray-400 mt-0.5">Unlimited items &amp; cloud backup active.</p>
+          </div>
+          <i data-lucide="badge-check" class="w-7 h-7 text-emerald-400 shrink-0"></i>
+        </div>
+        <button id="btn-reset-pro" type="button" class="w-full py-2 rounded-xl text-xs text-gray-400 hover:text-rose-300 bg-white/5 hover:bg-rose-500/10 transition">Switch back to Free Plan (Test)</button>
+      </div>
+
+      <!-- Upgrade View -->
+      <div id="pro-upgrade-view" class="space-y-4">
+        <ul class="space-y-2 text-xs text-gray-200">
+          <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-gold shrink-0"></i><span><strong>Unlimited warranties</strong> (Free plan: up to 5 items)</span></li>
+          <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-gold shrink-0"></i><span><strong>Encrypted Cloud Sync</strong> across all your phones</span></li>
+          <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-gold shrink-0"></i><span><strong>Full Auto-Language Explainer</strong> &amp; JSON backup export</span></li>
+          <li class="flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 text-gold shrink-0"></i><span><strong>Priority Claim Drafts</strong> &amp; Auto-Heal Shield</span></li>
+        </ul>
+
+        <!-- Plan Cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" data-plan="monthly" class="plan-card text-left p-3.5 rounded-xl border border-white/15 bg-obsidian/70 hover:border-gold/50 transition">
+            <p class="text-[11px] text-gray-400 font-medium">Pro Monthly</p>
+            <p class="text-xl font-bold text-white mt-0.5">$1.99<span class="text-[11px] font-normal text-gray-400">/mo</span></p>
+            <p class="text-[10px] text-gray-500 mt-1">Cancel anytime</p>
+          </button>
+          <button type="button" data-plan="lifetime" class="plan-card text-left p-3.5 rounded-xl border-2 border-gold bg-gold/10 relative transition">
+            <span class="absolute -top-2 right-2 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase gold-gradient text-obsidian">Best Value</span>
+            <p class="text-[11px] text-gold-light font-medium">Lifetime Pro</p>
+            <p class="text-xl font-bold text-white mt-0.5">$4.99<span class="text-[11px] font-normal text-gray-400"> once</span></p>
+            <p class="text-[10px] text-gold-light/70 mt-1">Pay once, keep forever</p>
+          </button>
+        </div>
+
+        <button id="btn-paddle-checkout" type="button" class="w-full py-3 rounded-xl text-sm font-bold text-obsidian gold-gradient hover:opacity-95 transition flex items-center justify-center gap-2 shadow-lg shadow-gold/20">
+          <i data-lucide="lock" class="w-4 h-4"></i>
+          <span id="btn-paddle-label">Pay $4.99 Securely with Paddle</span>
+        </button>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <p class="text-[10px] text-gray-500">Secure card, Apple Pay &amp; Google Pay via Paddle.</p>
+          <button id="btn-demo-unlock-pro" type="button" class="text-[11px] text-gold/80 hover:text-gold-light underline shrink-0">Test Unlock</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-elevated border border-gold/40 text-xs font-medium text-gold-light shadow-xl"></div>
 
@@ -528,6 +606,16 @@
       const GUEST_ADDED_KEY = 'pocket_warranty_guest_adds_v1';
       const HASH_KEY = 'pocket_warranty_hash_v1';
       const BACKUP_KEY = 'pocket_warranty_snapshot_v1';
+      const PRO_KEY = 'pocket_warranty_pro_v1';
+      const FREE_ITEM_LIMIT = 5;
+
+      // Paddle Billing Config — replace with your live Paddle credentials before launching
+      const PADDLE_CONFIG = {
+        environment: 'sandbox', // change to 'production' when Paddle approves your live domain
+        clientToken: 'YOUR_PADDLE_CLIENT_TOKEN',
+        priceMonthly: 'pri_YOUR_MONTHLY_PRICE_ID',
+        priceLifetime: 'pri_YOUR_LIFETIME_PRICE_ID'
+      };
       const TODAY = new Date('2026-12-15T00:00:00');
 
       const SAMPLE_ITEMS = [
@@ -599,6 +687,8 @@
       let lastExplainedData = null;
       let authState = { loggedIn: false, email: '', provider: '', lastSync: '' };
       let guestAddedCount = 0;
+      let proState = { active: false, plan: '' };
+      let selectedPlan = 'lifetime';
 
       let failedLoginAttempts = 0;
       let loginLockedUntil = 0;
@@ -1032,7 +1122,9 @@
           notes: `Auto-Explained (${lang.label}): ${text.slice(0, 140)}`
         };
 
-        document.getElementById('explainer-output').classList.remove('hidden');
+        const expOut = document.getElementById('explainer-output');
+        expOut.classList.remove('hidden');
+        setTimeout(() => expOut.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
         if (window.lucide) lucide.createIcons();
       }
 
@@ -1142,7 +1234,13 @@
         renderVault();
       });
 
-      document.getElementById('btn-open-add').addEventListener('click', () => openAddModal());
+      document.getElementById('btn-open-add').addEventListener('click', () => {
+        if (!proState.active && items.length >= FREE_ITEM_LIMIT) {
+          openProModal(true);
+          return;
+        }
+        openAddModal();
+      });
       document.getElementById('btn-close-add').addEventListener('click', closeAddModal);
       document.getElementById('btn-cancel-add').addEventListener('click', closeAddModal);
 
@@ -1508,9 +1606,131 @@
         }
       });
 
+      function loadPro() {
+        try {
+          const raw = localStorage.getItem(PRO_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.active === 'boolean') proState = parsed;
+          }
+        } catch (e) {}
+        renderProBadge();
+      }
+
+      function savePro() {
+        try {
+          localStorage.setItem(PRO_KEY, JSON.stringify(proState));
+        } catch (e) {}
+        renderProBadge();
+      }
+
+      function renderProBadge() {
+        const badge = document.getElementById('pro-badge-text');
+        const btn = document.getElementById('btn-open-pro');
+        if (!badge || !btn) return;
+        if (proState.active) {
+          badge.textContent = 'Pro';
+          btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold gold-gradient text-obsidian shadow-sm transition';
+        } else {
+          badge.textContent = 'Upgrade';
+          btn.className = 'flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-gold/15 text-gold-light border border-gold/40 hover:bg-gold/25 transition';
+        }
+      }
+
+      function openProModal(showLimitBanner = false) {
+        document.getElementById('pro-limit-banner').classList.toggle('hidden', !showLimitBanner || proState.active);
+        document.getElementById('pro-active-view').classList.toggle('hidden', !proState.active);
+        document.getElementById('pro-upgrade-view').classList.toggle('hidden', proState.active);
+        if (proState.active) {
+          document.getElementById('pro-active-plan').textContent = proState.plan === 'monthly' ? 'Pro Monthly ($1.99/mo)' : 'Lifetime Pro ($4.99)';
+        }
+        document.getElementById('modal-pro').classList.remove('hidden');
+        if (window.lucide) lucide.createIcons();
+      }
+
+      function closeProModal() {
+        document.getElementById('modal-pro').classList.add('hidden');
+      }
+
+      function initPaddle() {
+        if (!window.Paddle || PADDLE_CONFIG.clientToken === 'YOUR_PADDLE_CLIENT_TOKEN') return false;
+        try {
+          if (PADDLE_CONFIG.environment === 'sandbox') {
+            Paddle.Environment.set('sandbox');
+          }
+          Paddle.Initialize({
+            token: PADDLE_CONFIG.clientToken,
+            eventCallback: function (ev) {
+              if (ev && ev.name === 'checkout.completed') {
+                proState = { active: true, plan: selectedPlan };
+                savePro();
+                addHealLog(`Paddle payment completed: ${selectedPlan} Pro unlocked.`);
+                openProModal(false);
+                showToast('Welcome to PocketWarranty Pro!');
+              }
+            }
+          });
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      document.getElementById('btn-open-pro').addEventListener('click', () => openProModal(false));
+      document.getElementById('btn-close-pro').addEventListener('click', closeProModal);
+
+      document.querySelectorAll('.plan-card').forEach(card => {
+        card.addEventListener('click', () => {
+          selectedPlan = card.dataset.plan;
+          document.querySelectorAll('.plan-card').forEach(c => {
+            if (c.dataset.plan === selectedPlan) {
+              c.className = 'plan-card text-left p-3.5 rounded-xl border-2 border-gold bg-gold/10 relative transition';
+            } else {
+              c.className = 'plan-card text-left p-3.5 rounded-xl border border-white/15 bg-obsidian/70 hover:border-gold/50 relative transition';
+            }
+          });
+          document.getElementById('btn-paddle-label').textContent =
+            selectedPlan === 'monthly' ? 'Pay $1.99/mo Securely with Paddle' : 'Pay $4.99 Securely with Paddle';
+        });
+      });
+
+      document.getElementById('btn-paddle-checkout').addEventListener('click', () => {
+        const priceId = selectedPlan === 'monthly' ? PADDLE_CONFIG.priceMonthly : PADDLE_CONFIG.priceLifetime;
+        if (!window.Paddle || PADDLE_CONFIG.clientToken === 'YOUR_PADDLE_CLIENT_TOKEN' || priceId.startsWith('pri_YOUR_')) {
+          showToast('Paste your Paddle Client Token & Price IDs to go live (or click Test Unlock).');
+          return;
+        }
+        try {
+          initPaddle();
+          const checkoutOpts = { items: [{ priceId, quantity: 1 }] };
+          if (authState.loggedIn && authState.email) {
+            checkoutOpts.customer = { email: authState.email };
+          }
+          Paddle.Checkout.open(checkoutOpts);
+        } catch (err) {
+          showToast('Could not open Paddle checkout. Check your Paddle config.');
+        }
+      });
+
+      document.getElementById('btn-demo-unlock-pro').addEventListener('click', () => {
+        proState = { active: true, plan: selectedPlan };
+        savePro();
+        addHealLog(`Owner test unlock enabled: ${selectedPlan} Pro.`);
+        openProModal(false);
+        showToast('Pro unlocked for testing!');
+      });
+
+      document.getElementById('btn-reset-pro').addEventListener('click', () => {
+        proState = { active: false, plan: '' };
+        savePro();
+        openProModal(false);
+        showToast('Switched back to Free plan (5-item limit)');
+      });
+
       // Init
       loadVault();
       loadAuth();
+      loadPro();
       renderVault();
       if (window.lucide) lucide.createIcons();
     })();
