@@ -11,6 +11,9 @@
   <title>PocketWarranty — Luxury Warranty Vault & AI Explainer</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
@@ -1362,20 +1365,122 @@
         }
       });
 
-      document.getElementById('btn-google-signin').addEventListener('click', () => {
+      // Firebase Config (pocketwarranty-4d961)
+      const FIREBASE_CONFIG = {
+        apiKey: "AIzaSyCufkfk3fy4mSxv_vo4cm02-O7Ec1uk718",
+        authDomain: "pocketwarranty-4d961.firebaseapp.com",
+        projectId: "pocketwarranty-4d961",
+        storageBucket: "pocketwarranty-4d961.firebasestorage.app",
+        messagingSenderId: "154606005541",
+        appId: "1:154606005541:web:4c0587b453debb0c81fecc",
+        measurementId: "G-R9YCL9C592"
+      };
+
+      let fbAuth = null;
+      let fbDb = null;
+
+      try {
+        if (window.firebase && firebase.initializeApp) {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+        }
+      } catch (err) {
+        addHealLog('Offline mode: Firebase SDK unavailable, using local vault.');
+      }
+
+      async function pushVaultToCloud(uid) {
+        if (!fbDb || !uid) return false;
+        try {
+          await fbDb.collection('users').doc(uid).set({
+            items: items,
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+          authState.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          saveAuth();
+          const provEl = document.getElementById('signed-in-provider');
+          if (provEl) provEl.textContent = `${authState.provider} · Last synced ${authState.lastSync}`;
+          addHealLog('Cloud Firestore sync saved successfully.');
+          return true;
+        } catch (err) {
+          addHealLog('Cloud sync skipped (enable Firestore Database in Firebase Console to save online).');
+          return false;
+        }
+      }
+
+      async function pullVaultFromCloud(uid) {
+        if (!fbDb || !uid) return;
+        try {
+          const doc = await fbDb.collection('users').doc(uid).get();
+          if (doc.exists && doc.data() && Array.isArray(doc.data().items)) {
+            const { clean } = autoHealItems(doc.data().items);
+            if (clean.length > 0) {
+              items = clean;
+              saveVault();
+              renderVault();
+              addHealLog('Loaded latest verified vault from Cloud Firestore.');
+            }
+          } else {
+            await pushVaultToCloud(uid);
+          }
+        } catch (err) {
+          addHealLog('Cloud read skipped (keeping local vault safe).');
+        }
+      }
+
+      function applyFirebaseUser(user, providerLabel) {
+        if (!user) return;
+        const email = user.email || 'Connected Account';
+        const prov = providerLabel || ((user.providerData && user.providerData[0] && user.providerData[0].providerId === 'google.com') ? 'Google (Gmail)' : 'Email & Password');
         authState = {
           loggedIn: true,
-          email: 'user.vault@gmail.com',
-          provider: 'Google (Gmail)',
+          uid: user.uid,
+          email,
+          provider: prov,
           lastSync: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
         };
         saveAuth();
-        addHealLog('Connected Google account & synced vault.');
-        openAuthModal();
-        showToast('Signed in with Google & synced!');
+        pullVaultFromCloud(user.uid);
+      }
+
+      if (fbAuth) {
+        fbAuth.onAuthStateChanged(user => {
+          if (user) {
+            applyFirebaseUser(user);
+          }
+        });
+      }
+
+      document.getElementById('btn-google-signin').addEventListener('click', async () => {
+        if (!fbAuth) {
+          showToast('Google login needs internet connection.');
+          return;
+        }
+        try {
+          const provider = new firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          const res = await fbAuth.signInWithPopup(provider);
+          applyFirebaseUser(res.user, 'Google (Gmail)');
+          openAuthModal();
+          showToast('Signed in with Google!');
+        } catch (err) {
+          const code = err && err.code ? err.code : '';
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+            try {
+              const provider = new firebase.auth.GoogleAuthProvider();
+              await fbAuth.signInWithRedirect(provider);
+            } catch (e2) {
+              showToast('Google sign-in blocked in this preview; open the live URL.');
+            }
+          } else if (code === 'auth/unauthorized-domain') {
+            showToast('Add this domain in Firebase Auth → Settings → Authorized domains.');
+          } else if (code !== 'auth/popup-closed-by-user') {
+            showToast(err.message || 'Google sign-in failed.');
+          }
+        }
       });
 
-      document.getElementById('form-email-auth').addEventListener('submit', e => {
+      document.getElementById('form-email-auth').addEventListener('submit', async e => {
         e.preventDefault();
         if (Date.now() < loginLockedUntil) {
           const secs = Math.ceil((loginLockedUntil - Date.now()) / 1000);
@@ -1394,32 +1499,53 @@
           showToast('Enter a valid email and 6+ char password.');
           return;
         }
-        failedLoginAttempts = 0;
-        authState = {
-          loggedIn: true,
-          email,
-          provider: 'Email & Password',
-          lastSync: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-        saveAuth();
-        addHealLog(`Signed in as ${email} & synced vault.`);
-        openAuthModal();
-        showToast('Account connected & vault synced!');
+        if (!fbAuth) {
+          showToast('Email login needs internet connection.');
+          return;
+        }
+        try {
+          let res;
+          try {
+            res = await fbAuth.signInWithEmailAndPassword(email, pw);
+          } catch (signInErr) {
+            if (signInErr.code === 'auth/user-not-found' || signInErr.code === 'auth/invalid-credential') {
+              res = await fbAuth.createUserWithEmailAndPassword(email, pw);
+            } else {
+              throw signInErr;
+            }
+          }
+          failedLoginAttempts = 0;
+          applyFirebaseUser(res.user, 'Email & Password');
+          openAuthModal();
+          showToast('Account connected & vault synced!');
+        } catch (err) {
+          failedLoginAttempts++;
+          if (failedLoginAttempts >= 5) {
+            loginLockedUntil = Date.now() + 30000;
+            failedLoginAttempts = 0;
+            addHealLog('SECURITY SHIELD: Brute-force rate limit triggered (30s lockout).');
+          }
+          showToast(err.message || 'Sign-in failed. Check email/password.');
+        }
       });
 
-      document.getElementById('btn-signout').addEventListener('click', () => {
-        authState = { loggedIn: false, email: '', provider: '', lastSync: '' };
+      document.getElementById('btn-signout').addEventListener('click', async () => {
+        try {
+          if (fbAuth) await fbAuth.signOut();
+        } catch (e) {}
+        authState = { loggedIn: false, uid: '', email: '', provider: '', lastSync: '' };
         saveAuth();
         closeAuthModal();
         showToast('Switched back to Guest Mode');
       });
 
-      document.getElementById('btn-sync-now').addEventListener('click', () => {
-        authState.lastSync = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        saveAuth();
-        document.getElementById('signed-in-provider').textContent = `${authState.provider} · Last synced ${authState.lastSync}`;
-        addHealLog('Manual cloud sync completed.');
-        showToast('Vault synced!');
+      document.getElementById('btn-sync-now').addEventListener('click', async () => {
+        if (authState.loggedIn && authState.uid) {
+          const ok = await pushVaultToCloud(authState.uid);
+          showToast(ok ? 'Vault synced to cloud!' : 'Saved locally (enable Firestore to sync).');
+        } else {
+          showToast('Sign in first to sync online.');
+        }
       });
 
       // Init
